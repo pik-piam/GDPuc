@@ -106,13 +106,13 @@ data exists.
 \item "regional_average": missing conversion factors in the source object are replaced with
 the regional average of the region to which the country belongs. This requires a region-mapping to
 be passed to the function, see the with_regions argument.
-\item "with_USA": missing conversion factors in the source object are extended using US growth rates. Missing
-PPP conversion factors instead follow the country's inflation relative to the US (GDP deflators), missing MERs
-the PPP at the closest observed price level (PPP / MER), and missing deflators the PPP times the US deflator.
-If that
-is not possible (for instance if the conversion factor is missing entirely) the conversion factors are replaced
-with US ones. For example, if the conversion requires PPPs and deflators, but the PPPs are missing entirely,
-then even though there is deflator data, it is the the US deflator that is used.
+\item "with_USA": missing conversion factors in the source object are filled from the country's own data and
+US inflation. Missing PPP conversion factors follow the country's inflation relative to the US, holding
+PPP / (deflator / US deflator) constant. Missing MERs follow the PPP, holding the price level (PPP / MER)
+constant. Remaining MER gaps are held constant, and the PPP follows the MER at a constant price level. Missing
+deflators are then derived from the PPP, again holding PPP / (deflator / US deflator) constant. A country
+without any PPP data gets its MER as PPP. A country without any deflator data gets all conversion factors of
+the USA.
 }
 Can also be a vector with "linear" as first element, e.g. c("linear", 0) or c("linear", "no_conversion"),
 in which case, the operations are done in sequence.}

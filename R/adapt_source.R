@@ -195,7 +195,8 @@ fill_by_anchor <- function(x, anchor) {
   dplyr::coalesce(hold_ratio(x, anchor), log_lin_int_ext(x))
 }
 
-# Fills x where it is missing by holding x / anchor constant at the closest observation, up to max_ext points away.
+# Fills missing x from x / anchor, interpolated between observations and held at the closest one up to max_ext
+# points beyond.
 hold_ratio <- function(x, anchor, max_ext = 5) {
   dplyr::coalesce(x, log_lin_int_ext(x / anchor, trend = FALSE, max_ext = max_ext) * anchor)
 }

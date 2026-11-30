@@ -3,7 +3,7 @@ message: If you use this software, please cite it using the metadata from this f
 type: software
 title: 'GDPuc: Easily Convert GDP Data'
 version: 1.7.3
-date-released: '2026-11-29'
+date-released: '2026-11-30'
 abstract: Convert GDP time series data from one unit to another. All common GDP units
   are included, i.e. current and constant local currency units, US$ via market exchange
   rates and international dollars via purchasing power parities.

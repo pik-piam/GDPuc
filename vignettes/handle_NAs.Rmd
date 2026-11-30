@@ -198,7 +198,7 @@ x$cfs
 
 ### `replace_NAs` = "with_USA"
 
-If set to "with_USA", missing conversion factors are extended using the growth rates of the USA. Missing PPP conversion factors instead follow the country's inflation relative to the US, missing MERs the PPP at a constant price level, and missing deflators the PPP times the US deflator. If that is not possible (for instance if there is no data for any years at all) the data for these countries is converted using the conversion factors of the USA. 
+If set to "with_USA", missing PPP conversion factors follow the country's inflation relative to the US, and missing MERs the PPP at a constant price level (PPP / MER). A country without any PPP data gets its MER as PPP, and a country without any deflator data gets the conversion factors of the USA. See `?convertGDP` for details.
 
 ```{r}
 # Venezuela is only missing conversion factors in 2019, AIA has no conversion factors at all.
