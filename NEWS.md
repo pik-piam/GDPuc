@@ -6,6 +6,8 @@
   `replace_NAs` element. Missing PPP factors follow the MER at a constant price level (PPP / MER) (#55).
 * `replace_NAs = "linear"` derives missing GDP deflators from the PPP factor times the US deflator, so deflators
   stay consistent with PPPs, e.g. through hyperinflations. 
+  Where the PPP-based fill ends and the deflator's own trend takes over, the deflator now follows the US deflator
+  instead, so filled deflators no longer jump there (e.g. RUS 1985 by a factor of 1,394).
 * Convert magpie objects that hold more than one value per country and year by scaling them with
   their conversion factors, instead of melting them into a long data frame with one row per value.
   Objects with several data dimensions, or with a second spatial sub-dimension such as bilateral

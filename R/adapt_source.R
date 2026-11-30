@@ -57,7 +57,8 @@ adapt_source <- function(gdp, source, with_regions, replace_NAs, require_year_co
         "GDP deflator" = fill_by_anchor(
           .data[["GDP deflator"]],
           .data[["PPP conversion factor, GDP (LCU per international $)"]] *
-            us_deflator[match(.data$year, us$year)]
+            us_deflator[match(.data$year, us$year)],
+          ref = us_deflator[match(.data$year, us$year)]
         )
       ) %>%
       dplyr::ungroup()
@@ -191,8 +192,21 @@ adapt_source <- function(gdp, source, with_regions, replace_NAs, require_year_co
 
 # Holds x / anchor constant at the closest observation where the anchor exists. Where that gives no value (no anchor,
 # no overlap of x and anchor, or beyond 5 years of the overlap), falls back to the trend of x.
-fill_by_anchor <- function(x, anchor) {
-  dplyr::coalesce(hold_ratio(x, anchor), log_lin_int_ext(x))
+# The trend of x misses the growth along the anchor path, so it would step where it meets an anchor-filled value. If
+# ref is given, those fallback years instead hold x / ref constant at the anchor-filled value. The years filled stay
+# the same.
+fill_by_anchor <- function(x, anchor, ref = NULL) {
+  filled <- hold_ratio(x, anchor)
+  fallback <- log_lin_int_ext(x)
+  if (!is.null(ref)) {
+    idx <- ifelse(is.na(filled), NA, seq_along(filled))
+    isAnchored <- function(i) !is.na(i) & is.na(x[i])
+    nextToAnchored <- isAnchored(zoo::na.locf(idx, na.rm = FALSE)) |
+      isAnchored(zoo::na.locf(idx, fromLast = TRUE, na.rm = FALSE))
+    useRef <- is.na(filled) & !is.na(fallback) & nextToAnchored
+    filled[useRef] <- hold_ratio(filled, ref, max_ext = Inf)[useRef]
+  }
+  dplyr::coalesce(filled, fallback)
 }
 
 # Fills x where it is missing by holding x / anchor constant at the closest observation, up to max_ext points away.
