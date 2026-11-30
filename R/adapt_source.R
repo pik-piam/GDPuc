@@ -57,7 +57,8 @@ adapt_source <- function(gdp, source, with_regions, replace_NAs, require_year_co
         "GDP deflator" = fill_by_anchor(
           .data[["GDP deflator"]],
           .data[["PPP conversion factor, GDP (LCU per international $)"]] *
-            us_deflator[match(.data$year, us$year)]
+            us_deflator[match(.data$year, us$year)],
+          ref = us_deflator[match(.data$year, us$year)]
         )
       ) %>%
       dplyr::ungroup()
@@ -106,15 +107,37 @@ adapt_source <- function(gdp, source, with_regions, replace_NAs, require_year_co
       dplyr::select("year", "gd" = "GDP deflator") %>%
       dplyr::mutate("gd" = .data$gd / dplyr::lag(.data$gd))
 
+    USA_def <- source %>%
+      dplyr::filter(.data$iso3c == "USA") %>%
+      dplyr::select("year", "us_def" = "GDP deflator")
+
     source_adapted <- source_adapted %>%
       dplyr::filter(.data$iso3c %in% unique(gdp$iso3c)) %>%
-      # Fill in the MER and PPPs with the growth rates from the USA (= 1)
+      dplyr::left_join(USA_def, by = dplyr::join_by("year")) %>%
       dplyr::group_by(.data$iso3c) %>%
-      tidyr::fill(
-        c("MER (LCU per US$)", "PPP conversion factor, GDP (LCU per international $)"),
-        .direction = "updown"
+      dplyr::arrange(.data$year, .by_group = TRUE) %>%
+      # Missing PPPs follow inflation relative to the US, missing MERs the PPP at a constant price level
+      dplyr::mutate(
+        "PPP conversion factor, GDP (LCU per international $)" = .data[[
+          "PPP conversion factor, GDP (LCU per international $)"
+        ]] %>%
+          hold_ratio(.data[["GDP deflator"]] / .data$us_def, max_ext = Inf),
+        "MER (LCU per US$)" = hold_ratio(.data[["MER (LCU per US$)"]],
+          .data[["PPP conversion factor, GDP (LCU per international $)"]], max_ext = Inf)
       ) %>%
+      # Remaining gaps: MER held constant (US growth = 1), PPP and deflator follow it as in "linear"
+      tidyr::fill("MER (LCU per US$)", .direction = "updown") %>%
+      dplyr::mutate(
+        "PPP conversion factor, GDP (LCU per international $)" = .data[[
+          "PPP conversion factor, GDP (LCU per international $)"
+        ]] %>%
+          hold_ratio(.data[["MER (LCU per US$)"]], max_ext = Inf),
+        "GDP deflator" = hold_ratio(.data[["GDP deflator"]],
+          .data[["PPP conversion factor, GDP (LCU per international $)"]] * .data$us_def, max_ext = Inf)
+      ) %>%
+      tidyr::fill("PPP conversion factor, GDP (LCU per international $)", .direction = "updown") %>%
       dplyr::ungroup() %>%
+      dplyr::select(-"us_def") %>%
       # For the deflator, we need to multiply the bordering values with the actual USA growth
       dplyr::left_join(USA_def_growth, by = dplyr::join_by("year")) %>%
       # Backward
@@ -169,8 +192,31 @@ adapt_source <- function(gdp, source, with_regions, replace_NAs, require_year_co
 
 # Holds x / anchor constant at the closest observation where the anchor exists. Where that gives no value (no anchor,
 # no overlap of x and anchor, or beyond 5 years of the overlap), falls back to the trend of x.
-fill_by_anchor <- function(x, anchor) {
-  dplyr::coalesce(x, log_lin_int_ext(x / anchor, trend = FALSE) * anchor, log_lin_int_ext(x))
+# When the trend of x is used, that trend misses the growth along the anchor path, so it would have a large step where
+# it meets a value filled from the anchor. If ref is given, those fallback years instead hold x / ref constant at the
+# anchor-filled value. The years filled stay the same.
+fill_by_anchor <- function(x, anchor, ref = NULL) {
+  filled <- hold_ratio(x, anchor)
+  fallback <- log_lin_int_ext(x)
+  if (!is.null(ref)) {
+    # preamble
+    idx <- ifelse(is.na(filled), NA, seq_along(filled))
+    isAnchored <- function(i) {
+      !is.na(i) & is.na(x[i])
+    }
+    nextToAnchored <- isAnchored(zoo::na.locf(idx, na.rm = FALSE)) |
+      isAnchored(zoo::na.locf(idx, fromLast = TRUE, na.rm = FALSE))
+
+    # actual fill
+    useRef <- is.na(filled) & !is.na(fallback) & nextToAnchored
+    filled[useRef] <- hold_ratio(filled, ref, max_ext = Inf)[useRef]
+  }
+  dplyr::coalesce(filled, fallback)
+}
+
+# Fills x where it is missing by holding x / anchor constant at the closest observation, up to max_ext points away.
+hold_ratio <- function(x, anchor, max_ext = 5) {
+  dplyr::coalesce(x, log_lin_int_ext(x / anchor, trend = FALSE, max_ext = max_ext) * anchor)
 }
 
 # Constant growth (linear in log space) keeps filled values positive. Extrapolation uses the OLS growth rate of the

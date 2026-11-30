@@ -106,7 +106,10 @@ data exists.
 \item "regional_average": missing conversion factors in the source object are replaced with
 the regional average of the region to which the country belongs. This requires a region-mapping to
 be passed to the function, see the with_regions argument.
-\item "with_USA": missing conversion factors in the source object are extended using US growth rates. If that
+\item "with_USA": missing conversion factors in the source object are extended using US growth rates. Missing
+PPP conversion factors instead follow the country's inflation relative to the US (GDP deflators), missing MERs
+the PPP at the closest observed price level (PPP / MER), and missing deflators the PPP times the US deflator.
+If that
 is not possible (for instance if the conversion factor is missing entirely) the conversion factors are replaced
 with US ones. For example, if the conversion requires PPPs and deflators, but the PPPs are missing entirely,
 then even though there is deflator data, it is the the US deflator that is used.

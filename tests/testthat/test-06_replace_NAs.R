@@ -157,6 +157,24 @@ test_that("convertGDP replace_NAs = with_USA", {
   expect_true(!any(is.na(gdp_conv3$result$value)))
 })
 
+test_that("convertGDP replace_NAs = with_USA fills missing PPPs with inflation relative to the US", {
+  # wb_wdi has VEN PPPs until 2011, deflators and MERs until 2025
+  val <- function(iso, year, col) wb_wdi[[col]][wb_wdi$iso3c == iso & wb_wdi$year == year]
+  ppp2017 <- val("VEN", 2011, "PPP conversion factor, GDP (LCU per international $)") *
+    (val("VEN", 2017, "GDP deflator") / val("VEN", 2011, "GDP deflator")) /
+    (val("USA", 2017, "GDP deflator") / val("USA", 2011, "GDP deflator"))
+  gdp <- tibble::tibble("iso3c" = "VEN", "year" = 2017, "value" = 1)
+  gdpConv <- convertGDP(gdp, "constant 2017 US$MER", "constant 2017 Int$PPP", replace_NAs = "with_USA")
+  expect_equal(gdpConv$value, val("VEN", 2017, "MER (LCU per US$)") / ppp2017)
+
+  # Where deflators are missing (YEM after 2018), Int$PPP base-year shifts equal the US ones
+  shift <- function(iso) {
+    gdp <- tibble::tibble("iso3c" = iso, "year" = 2017, "value" = 1)
+    convertGDP(gdp, "constant 2025 Int$PPP", "constant 2017 Int$PPP", replace_NAs = "with_USA")$value
+  }
+  expect_equal(shift("YEM"), shift("USA"))
+})
+
 test_that("convertGDP replace_NAs = with_USA, no NAs for MADRAT countries", {
   gdp <- tibble::tibble("iso3c" = madrat::toolGetMapping("regionmappingH12.csv")$CountryCode, value = 1) %>%
     convertGDP(unit_in = "constant 2005 US$MER", unit_out = "constant 2017 Int$PPP", replace_NAs = "with_USA")
@@ -337,4 +355,26 @@ test_that("fill_by_anchor fills x when x and anchor overlap little or not at all
   expect_equal(fill_by_anchor(x, anchor), 1.1^(0:14))
   # No overlap: the trend of x is used, also where the anchor exists
   expect_equal(fill_by_anchor(x, c(rep(NA, 10), 1.1^(10:14))), log_lin_int_ext(x))
+})
+
+test_that("fill_by_anchor with ref continues an anchor fill without a step", {
+  x <- c(rep(1, 6), rep(NA, 5))
+  anchor <- c(rep(1, 6), 10, 100, NA, NA, NA)
+  # Without ref, the trend of x falls back to 1 after the anchor fill
+  expect_equal(fill_by_anchor(x, anchor), c(rep(1, 6), 10, 100, 1, 1, 1))
+  # With ref, x / ref is held at the last anchor-filled value
+  ref <- 1.1^(0:10)
+  expect_equal(fill_by_anchor(x, anchor, ref = ref), c(rep(1, 6), 10, 100, 100 * 1.1^(1:3)))
+  # Same at the start of the series
+  expect_equal(fill_by_anchor(rev(x), rev(anchor), ref = rev(ref)), rev(c(rep(1, 6), 10, 100, 100 * 1.1^(1:3))))
+})
+
+test_that("fill_by_anchor with ref keeps the trend of x next to observed values", {
+  # No anchor fill: the fallback is unchanged
+  deflator <- c(1, 1.1, 1.2, 1.3, 1.4, NA, NA)
+  expect_equal(fill_by_anchor(deflator, rep(NA_real_, 7), ref = rep(1, 7)), log_lin_int_ext(deflator))
+  # The ref fill reaches no further than the trend of x
+  x <- c(rep(1, 6), rep(NA, 7))
+  anchor <- c(rep(1, 6), 10, 100, rep(NA, 5))
+  expect_equal(is.na(fill_by_anchor(x, anchor, ref = rep(1, 13))), is.na(fill_by_anchor(x, anchor)))
 })
