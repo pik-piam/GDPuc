@@ -1,5 +1,6 @@
 # unreleased
 
+* `replace_NAs = "with_USA"` fills missing PPPs with inflation relative to the US, consistent with MERs and deflators (#55, #57).
 * `replace_NAs = "linear"` now fills conversion factors at constant growth rates (linear in log space), so they
   stay positive, and extrapolates at most 5 years beyond the data; further years stay missing for the next
   `replace_NAs` element. Missing PPP factors follow the MER at a constant price level (PPP / MER) (#55).

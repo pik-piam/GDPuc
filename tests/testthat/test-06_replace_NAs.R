@@ -157,6 +157,24 @@ test_that("convertGDP replace_NAs = with_USA", {
   expect_true(!any(is.na(gdp_conv3$result$value)))
 })
 
+test_that("convertGDP replace_NAs = with_USA fills missing PPPs with inflation relative to the US", {
+  # wb_wdi has VEN PPPs until 2011, deflators and MERs until 2025
+  val <- function(iso, year, col) wb_wdi[[col]][wb_wdi$iso3c == iso & wb_wdi$year == year]
+  ppp2017 <- val("VEN", 2011, "PPP conversion factor, GDP (LCU per international $)") *
+    (val("VEN", 2017, "GDP deflator") / val("VEN", 2011, "GDP deflator")) /
+    (val("USA", 2017, "GDP deflator") / val("USA", 2011, "GDP deflator"))
+  gdp <- tibble::tibble("iso3c" = "VEN", "year" = 2017, "value" = 1)
+  gdpConv <- convertGDP(gdp, "constant 2017 US$MER", "constant 2017 Int$PPP", replace_NAs = "with_USA")
+  expect_equal(gdpConv$value, val("VEN", 2017, "MER (LCU per US$)") / ppp2017)
+
+  # Where deflators are missing (YEM after 2018), Int$PPP base-year shifts equal the US ones
+  shift <- function(iso) {
+    gdp <- tibble::tibble("iso3c" = iso, "year" = 2017, "value" = 1)
+    convertGDP(gdp, "constant 2025 Int$PPP", "constant 2017 Int$PPP", replace_NAs = "with_USA")$value
+  }
+  expect_equal(shift("YEM"), shift("USA"))
+})
+
 test_that("convertGDP replace_NAs = with_USA, no NAs for MADRAT countries", {
   gdp <- tibble::tibble("iso3c" = madrat::toolGetMapping("regionmappingH12.csv")$CountryCode, value = 1) %>%
     convertGDP(unit_in = "constant 2005 US$MER", unit_out = "constant 2017 Int$PPP", replace_NAs = "with_USA")
