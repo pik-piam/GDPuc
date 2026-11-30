@@ -192,17 +192,22 @@ adapt_source <- function(gdp, source, with_regions, replace_NAs, require_year_co
 
 # Holds x / anchor constant at the closest observation where the anchor exists. Where that gives no value (no anchor,
 # no overlap of x and anchor, or beyond 5 years of the overlap), falls back to the trend of x.
-# The trend of x misses the growth along the anchor path, so it would step where it meets an anchor-filled value. If
-# ref is given, those fallback years instead hold x / ref constant at the anchor-filled value. The years filled stay
-# the same.
+# When the trend of x is used, that trend misses the growth along the anchor path, so it would have a large step where
+# it meets a value filled from the anchor. If ref is given, those fallback years instead hold x / ref constant at the
+# anchor-filled value. The years filled stay the same.
 fill_by_anchor <- function(x, anchor, ref = NULL) {
   filled <- hold_ratio(x, anchor)
   fallback <- log_lin_int_ext(x)
   if (!is.null(ref)) {
+    # preamble
     idx <- ifelse(is.na(filled), NA, seq_along(filled))
-    isAnchored <- function(i) !is.na(i) & is.na(x[i])
+    isAnchored <- function(i) {
+      !is.na(i) & is.na(x[i])
+    }
     nextToAnchored <- isAnchored(zoo::na.locf(idx, na.rm = FALSE)) |
       isAnchored(zoo::na.locf(idx, fromLast = TRUE, na.rm = FALSE))
+
+    # actual fill
     useRef <- is.na(filled) & !is.na(fallback) & nextToAnchored
     filled[useRef] <- hold_ratio(filled, ref, max_ext = Inf)[useRef]
   }
